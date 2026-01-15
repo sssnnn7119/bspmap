@@ -14,10 +14,10 @@ dependencies = [
 
 [tool.setuptools]
 # 指定 Python 包的位置
-package-dir = {"" = "python"}
+package-dir = {"" = "src/python"}
 
 [tool.setuptools.packages.find]
-where = ["python"]
+where = ["src/python"]
 
 [tool.setuptools.package-data]
 # 将 DLL 文件打包进去

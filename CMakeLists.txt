@@ -38,7 +38,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # Use BSPMAP_API macro in headers instead
 
 # Add subdirectories
-add_subdirectory(src/bspmap)
+add_subdirectory(src/cpp)
 
 # Installation rules
 include(GNUInstallDirs)
@@ -48,10 +48,11 @@ install(TARGETS bspmap
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
 # Install headers
-install(DIRECTORY src/bspmap/include/
+install(DIRECTORY src/cpp/include/
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 

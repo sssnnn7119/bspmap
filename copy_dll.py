@@ -19,7 +19,7 @@ BUILD_DIRS = [
 ]
 
 # 目标位置（Python 包目录）
-TARGET_DIR = ROOT / "python"/ "bspmap" / "bin" 
+TARGET_DIR = ROOT / "src"/ "python" / "bspmap" / "bin" 
 
 # DLL 文件名
 DLL_NAMES = ["bspmap.dll", "libbspmap.so", "libbspmap.dylib"]
@@ -38,7 +38,7 @@ def copy_dll():
             dll_path = build_dir / dll_name
             if dll_path.exists():
                 target_path = TARGET_DIR / dll_name
-                print(f"复制 {dll_path} -> {target_path}")
+                print(f"复制 \t{dll_path} \n-> \t{target_path}")
                 shutil.copy2(dll_path, target_path)
                 found = True
     

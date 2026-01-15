@@ -7,12 +7,8 @@
 
 namespace bspmap {
 
-// Cox-de Boor computation for B-spline basis functions
-// knot_vector: the knot vector
-// num_nodes: number of control points
-// degree: degree of the B-spline, represent as the maximum degree of the polynomial basis functions
-// Returns a vector of basis function values
-Tensor deboor_cox(std::span<const double> knot_vector, int num_nodes, int degree) {
+
+Tensor3D deboor_cox(std::span<const double> knot_vector, int num_nodes, int degree) {
 
     // number of influencing control points per knot interval
     auto num_control_points_interval = degree + 1;
@@ -24,10 +20,10 @@ Tensor deboor_cox(std::span<const double> knot_vector, int num_nodes, int degree
 
     // basis function result placeholder
     // size: [knot_interval(initial for extra degree), control_points_interval, degree]
-    Tensor result({interval_size, num_control_points_interval, degree + 1});
+    Tensor3D result({interval_size, num_control_points_interval, degree + 1});
 
     // temporary storage for the previous degree basis functions
-    Tensor previews({interval_size, num_control_points_interval, degree + 1});
+    Tensor3D previews({interval_size, num_control_points_interval, degree + 1});
 
     // initialize degree 0 basis functions
     for (int i = 0; i < interval_size; ++i) {
