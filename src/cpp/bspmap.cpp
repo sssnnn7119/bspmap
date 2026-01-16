@@ -1,10 +1,11 @@
-#include "bspmapapi.h"
+#include <bspmap.h>
 #include "basisfunc.h"
 #include <iostream>
 #include "tensor.h"
 #include "mappingfunc.h"
 #include <span>
 #include <vector>
+#include <omp.h>
 
 namespace bspmap {
 
@@ -49,6 +50,29 @@ extern "C" {
         }
     }
 
+    // ===== basis derivative =====
+    BSPMAP_API void bspmap_basis_derivative(
+        double* basis_data,
+        int dim1,
+        int dim2,
+        int dim3,
+        double* result  // output array
+    ) {
+        // wrap basis_data into Tensor3D
+        size_t total_size = static_cast<size_t>(dim1) * static_cast<size_t>(dim2) * static_cast<size_t>(dim3);
+        std::span<double> basis_span(basis_data, total_size);
+        bspmap::Tensor3D basis(dim1, dim2, dim3, basis_span);
+
+        // call C++ function
+        bspmap::Tensor3D derivative = bspmap::basis_derivative(std::move(basis));
+
+        // copy results to output array
+        const size_t deriv_size = derivative.size();
+        for (size_t i = 0; i < deriv_size; ++i) {
+            result[i] = derivative[i];
+        }
+    }
+
     // ===== interval finding function =====
     BSPMAP_API void bspmap_find_interval(
         const double* knot_vector,
@@ -58,6 +82,7 @@ extern "C" {
         int size_x,
         int* interval_index  // output
     ) {
+#pragma omp parallel for
         for (int i = 0; i < size_x; ++i) {
             int index = bspmap::find_interval(
                 std::span<const double>(knot_vector, static_cast<size_t>(knot_vector_size)),
@@ -78,41 +103,41 @@ extern "C" {
         int knot_vector_size,
         double* x,
         int size_x,
-        double* weights  // output array [pt, degree]
+        double* weights,  // output array [ptidx, degree]
+        int* interval_index  // output [ptidx]
     ) {
 
         // wrap basis_data into Tensor3D
-        std::vector<int> shape = { dim1, dim2, dim3 };
-        std::vector<double> basis_vector(basis_data, basis_data + (static_cast<size_t>(dim1) * static_cast<size_t>(dim2) * static_cast<size_t>(dim3)));
-        bspmap::Tensor3D basis(dim1, dim2, dim3);
-        // Copy data into the tensor
-        for (size_t i = 0; i < basis_vector.size(); ++i) {
-            basis[static_cast<int>(i)] = basis_vector[i];
-        }
+        size_t total_size = static_cast<size_t>(dim1) * static_cast<size_t>(dim2) * static_cast<size_t>(dim3);
+        std::span<double> basis_span(const_cast<double*>(basis_data), total_size);
+        bspmap::Tensor3D basis(dim1, dim2, dim3, basis_span);
 
 
         // call C++ function
 
-        double* weight_ptr = weights;
+#pragma omp parallel for
         for (int i = 0; i < size_x; ++i) {
-            int interval_index = bspmap::find_interval(
+               
+            double* weight_ptr = weights + i * dim2;
+
+            int interval_index_now = bspmap::find_interval(
                 std::span<const double>(knot_vector, static_cast<size_t>(knot_vector_size)),
                 dim2 - 1,  // degree = num_nodes - 1
                 x[i]
             );
             std::vector<double> weight_vec = bspmap::compute_weight(
                 basis,
-                interval_index,
+                interval_index_now,
                 x[i]
             );
 
             // copy results to output array
-            for (size_t i = 0; i < weight_vec.size(); ++i) {
-                weight_ptr[i] = weight_vec[i];
+            for (size_t j = 0; j < weight_vec.size(); ++j) {
+                weight_ptr[j] = weight_vec[j];
             }
 
-			// move pointer
-			weight_ptr += weight_vec.size();
+            interval_index[i] = interval_index_now;
+
 
         }
     }

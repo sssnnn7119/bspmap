@@ -17,4 +17,6 @@ namespace bspmap {
 // Returns a vector of basis function values
 Tensor3D deboor_cox(std::span<const double> knot_vector, int num_nodes, int degree);
 
+Tensor3D basis_derivative(const Tensor3D& basis);
+
 } // namespace bspmap

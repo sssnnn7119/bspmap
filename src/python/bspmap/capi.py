@@ -59,6 +59,17 @@ _lib.bspmap_deboor_cox.argtypes = [
 _lib.bspmap_deboor_cox.restype = None
 
 
+# ----- B-spline Basis Function Derivative -----
+_lib.bspmap_basis_derivative.argtypes = [
+    ctypes.POINTER(ctypes.c_double),  # basis_data
+    ctypes.c_int,                      # dim1
+    ctypes.c_int,                      # dim2
+    ctypes.c_int,                      # dim3
+    ctypes.POINTER(ctypes.c_double),  # result (output)
+]
+_lib.bspmap_basis_derivative.restype = None
+
+
 # ----- Interval Finding -----
 _lib.bspmap_find_interval.argtypes = [
     ctypes.POINTER(ctypes.c_double),  # knot_vector
@@ -82,6 +93,7 @@ _lib.bspmap_compute_weight.argtypes = [
     ctypes.POINTER(ctypes.c_double),   # x
     ctypes.c_int,                      # size_x
     ctypes.POINTER(ctypes.c_double),  # weights (output)
+    ctypes.POINTER(ctypes.c_int),     # interval_index (output)
 ]
 _lib.bspmap_compute_weight.restype = None
 
@@ -139,6 +151,41 @@ def deboor_cox(knot_vector: np.ndarray, num_nodes: int, degree: int) -> np.ndarr
     return result_array[degree:interval_size-degree]
 
 
+def basis_derivative(basis: np.ndarray) -> np.ndarray:
+    """Compute derivatives of B-spline basis functions.
+    
+    Args:
+        basis: 3D numpy array of basis function values with shape (num_intervals, num_control_points, degree+1)
+    
+    Returns:
+        np.ndarray: 3D array of basis function derivatives with shape (num_intervals, num_control_points, degree)
+    """
+    # Get dimensions from basis array
+    if basis.ndim != 3:
+        raise ValueError(f"basis must be a 3D array, got {basis.ndim}D")
+    
+    dim1, dim2, dim3 = basis.shape
+    
+    # Convert basis to contiguous C array
+    basis_flat = np.ascontiguousarray(basis.flatten(), dtype=np.float64)
+    basis_ptr = basis_flat.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+    
+    # Prepare output buffer (derivative has one less degree dimension)
+    result_array = np.zeros((dim1, dim2, dim3), dtype=np.float64)
+    result_ptr = result_array.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+    
+    # Call C function
+    _lib.bspmap_basis_derivative(
+        basis_ptr,
+        dim1,
+        dim2,
+        dim3,
+        result_ptr
+    )
+    
+    return result_array
+
+
 def find_interval(knot_vector: np.ndarray, degree: int, x: np.ndarray) -> int:
     """Find the interval index for a given parameter value x.
     
@@ -175,17 +222,16 @@ def find_interval(knot_vector: np.ndarray, degree: int, x: np.ndarray) -> int:
     return interval_index
 
 
-def compute_weight(basis: np.ndarray, knot_vector: np.ndarray, x: np.ndarray) -> np.ndarray:
+def compute_weight(basis: np.ndarray, knot_vector: np.ndarray, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Compute weights for control points at a given parameter value.
     
     Args:
         basis: 3D numpy array of basis function coefficients with shape (num_intervals, num_control_points, degree+1)
-        interval_index: Index of the interval containing x
         knot_vector: List of knot values (currently unused, kept for future compatibility)
-        x: Parameter value to evaluate at
+        x: Parameter value to evaluate at (as 1D array)
     
     Returns:
-        np.ndarray: 1D array of weights for each control point in the interval
+        tuple[np.ndarray, np.ndarray]: Weights and indices tensors.
     """
     # Get dimensions from basis array
     if basis.ndim != 3:
@@ -208,6 +254,10 @@ def compute_weight(basis: np.ndarray, knot_vector: np.ndarray, x: np.ndarray) ->
     # Prepare output buffer
     weights = np.zeros((size_x, dim2), dtype=np.float64)
     weights_ptr = weights.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+
+    # Prepare interval_index output buffer (not used here, but required by C API)
+    interval_index = np.zeros(size_x, dtype=np.int32)
+    interval_index_ptr = interval_index.ctypes.data_as(ctypes.POINTER(ctypes.c_int))
     
     # Call C function
     _lib.bspmap_compute_weight(
@@ -219,10 +269,11 @@ def compute_weight(basis: np.ndarray, knot_vector: np.ndarray, x: np.ndarray) ->
         knot_vector_size,
         x_ptr,
         size_x,
-        weights_ptr
+        weights_ptr,
+        interval_index_ptr
     )
     
-    return weights
+    return weights, interval_index
 
 
 def debug_print(msg: str) -> None:
@@ -239,6 +290,7 @@ def debug_print(msg: str) -> None:
 __all__ = [
     'get_version',
     'deboor_cox',
+    'basis_derivative',
     'find_interval',
     'compute_weight',
     'debug_print',

@@ -2,16 +2,18 @@
 
 #include <vector>
 #include <span>
+#include <optional>
 
 namespace bspmap {
 class Tensor{
     protected:
-        std::vector<double> data_;
+        std::optional<std::vector<double>> owned_data_;  // 只在拥有数据时使用
+        std::span<double> data_view_;  // 总是用这个访问数据
         std::vector<int> shape_;
         int dimensions_;
     public:
-        Tensor(const std::vector<int>& shape);
-        Tensor(const std::vector<int>& shape, const std::vector<double>& data);
+        Tensor(std::span<const int> shape);
+        Tensor(std::span<const int> shape, std::span<double> data);
         double& operator[](int index);
         double& operator[](std::vector<int> indices);
         const double& operator[](int index) const;
@@ -25,6 +27,7 @@ class Tensor{
 class Tensor2D : public Tensor {
     public:
         Tensor2D(int rows, int cols);
+        Tensor2D(int rows, int cols, std::span<double> data);
         double& at(int row, int col);
         const double& at(int row, int col) const;
 
@@ -35,6 +38,7 @@ class Tensor2D : public Tensor {
 class Tensor3D : public Tensor {
     public:
         Tensor3D(int dim1, int dim2, int dim3);
+        Tensor3D(int dim1, int dim2, int dim3, std::span<double> data);
         double& at(int i, int j, int k);
         const double& at(int i, int j, int k) const;
         // get a specific slice as span of spans

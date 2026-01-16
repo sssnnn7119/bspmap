@@ -80,4 +80,27 @@ Tensor3D deboor_cox(std::span<const double> knot_vector, int num_nodes, int degr
     return result;
 }
 
+Tensor3D basis_derivative(const Tensor3D& basis){
+
+    Tensor3D result = Tensor3D(
+        basis.get_shape()[0],
+        basis.get_shape()[1],
+        basis.get_shape()[2]
+    );
+
+#pragma omp parallel for
+    for(auto interval_now=0; interval_now<basis.get_shape()[0]; ++interval_now){
+        for(auto degree_now = 0;degree_now<basis.get_shape()[2]-1; ++degree_now){
+            for(auto cp_now=0; cp_now<basis.get_shape()[1]; ++cp_now){
+
+                result.at(interval_now,cp_now,degree_now) = 
+                    (degree_now + 1) * basis.at(interval_now,cp_now,degree_now + 1);
+
+            }
+        }
+    }
+    return result;
+}
+    
+
 } // namespace bspmap

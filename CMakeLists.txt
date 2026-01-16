@@ -9,6 +9,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Export compile commands for IDE support
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Find OpenMP
+find_package(OpenMP)
+if(OpenMP_CXX_FOUND)
+    message(STATUS "OpenMP found: ${OpenMP_CXX_VERSION}")
+else()
+    message(WARNING "OpenMP not found. Parallel features will be disabled.")
+endif()
+
 # Optimization flags for Release build
 if(MSVC)
     # MSVC: /O2 (默认) 或 /Ox (最大速度优化)

@@ -39,6 +39,15 @@ extern "C" {
         double* result
     );
 
+    // ===== Basis derivative computation =====
+    BSPMAP_API void bspmap_basis_derivative(
+        double* basis_data,
+        int dim1,
+        int dim2,
+        int dim3,
+        double* result  // output array
+    );
+
     // ===== Interval finding function =====
     BSPMAP_API void bspmap_find_interval(
         const double* knot_vector,
@@ -59,8 +68,10 @@ extern "C" {
         int knot_vector_size,
         double* x,
         int size_x,
-        double* weights  // output array [pt, degree]
+        double* weights,  // output array [ptidx, degree]
+        int* interval_index  // output [ptidx]
     );
+    
 
 #ifdef __cplusplus
 }
