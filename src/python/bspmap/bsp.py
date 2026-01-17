@@ -210,12 +210,12 @@ class BSP:
         weights, indices = self.get_weights(x, derivative)
         return self._map(weights, indices)
         
-    def save(self, filepath: str) -> None:
+    def save(self, file) -> None:
         """
-        Save the BSP mapping to a file.
+        Save the BSP mapping to a file or file-like object.
 
         Args:
-            filepath (str): Path to the file.
+            file (str | file-like): Path to the file or a file-like object (e.g., BytesIO).
         """
         # 收集每个维度的 knots 和 basis 类型
         knots_arrays = {}
@@ -227,7 +227,7 @@ class BSP:
         
         # 保存到压缩的 npz 文件
         np.savez_compressed(
-            filepath,
+            file,
             control_points=self._control_points,
             degree=np.array([self._degree]),
             size=np.array(self._size),
@@ -236,20 +236,20 @@ class BSP:
         )
     
     @staticmethod
-    def load(filepath: str) -> 'BSP':
+    def load(file) -> 'BSP':
         """
-        Load the BSP mapping from a file.
+        Load the BSP mapping from a file or file-like object.
 
         Args:
-            filepath (str): Path to the file.
+            file (str | file-like): Path to the file or a file-like object (e.g., BytesIO).
         
         Returns:
             BSP: The loaded BSP mapping.
         """
         from .basis import BasisFactory
-        
+
         # 加载数据
-        data = np.load(filepath, allow_pickle=False)
+        data = np.load(file, allow_pickle=False)
         
         control_points = data['control_points']
         degree = int(data['degree'][0])

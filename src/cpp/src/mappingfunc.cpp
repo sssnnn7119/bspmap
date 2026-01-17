@@ -26,8 +26,8 @@ int find_interval(const std::span<const double>& knot_vector, int degree, double
             if(result<0)
                 return 0;
             else
-                if (mid-degree > n - degree)
-                    return n - degree;
+                if (mid-degree > n - 2*degree - 1)
+                    return n - 2*degree - 1;
                 else
                     return mid - degree;
         } else if (x < knot_vector[mid]) {

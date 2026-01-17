@@ -2,8 +2,7 @@
 测试 BSP 保存和加载功能
 """
 import numpy as np
-import tempfile
-import os
+import io
 from bspmap import BSP, Basis, BasisClamped, BasisCircular
 
 def test_save_load():
@@ -26,29 +25,34 @@ def test_save_load():
     test_input = np.random.rand(10, 2)
     output_original = bsp_original.map(test_input)
     
-    # 保存到临时文件
-    with tempfile.TemporaryDirectory() as tmpdir:
-        filepath = os.path.join(tmpdir, "test_bsp.npz")
-        bsp_original.save(filepath)
-        
-        # 加载
-        bsp_loaded = BSP.load(filepath)
-        
-        # 验证
-        output_loaded = bsp_loaded.map(test_input)
-        
-        print(f"原始 BSP - 输入维度: {bsp_original.input_dimension}, 输出维度: {bsp_original.output_dimension}")
-        print(f"加载 BSP - 输入维度: {bsp_loaded.input_dimension}, 输出维度: {bsp_loaded.output_dimension}")
-        print(f"Size 匹配: {bsp_original.size == bsp_loaded.size}")
-        print(f"Degree 匹配: {bsp_original.degree == bsp_loaded.degree}")
-        print(f"控制点匹配: {np.allclose(bsp_original.control_points, bsp_loaded.control_points)}")
-        print(f"映射结果匹配: {np.allclose(output_original, output_loaded)}")
-        print(f"文件大小: {os.path.getsize(filepath) / 1024:.2f} KB")
-        
-        # 验证 basis 类型
-        for i, (b_orig, b_load) in enumerate(zip(bsp_original._basis, bsp_loaded._basis)):
-            print(f"Basis {i} - 类型匹配: {type(b_orig).__name__} == {type(b_load).__name__}")
-            print(f"Basis {i} - Knots 匹配: {np.allclose(b_orig.knots, b_load.knots)}")
+    # 保存到内存（BytesIO）
+    buffer = io.BytesIO()
+    bsp_original.save(buffer)
+    
+    # 获取文件大小
+    buffer_size = buffer.tell()
+    
+    # 重置指针以便读取
+    buffer.seek(0)
+    
+    # 加载
+    bsp_loaded = BSP.load(buffer)
+    
+    # 验证
+    output_loaded = bsp_loaded.map(test_input)
+    
+    print(f"原始 BSP - 输入维度: {bsp_original.input_dimension}, 输出维度: {bsp_original.output_dimension}")
+    print(f"加载 BSP - 输入维度: {bsp_loaded.input_dimension}, 输出维度: {bsp_loaded.output_dimension}")
+    print(f"Size 匹配: {bsp_original.size == bsp_loaded.size}")
+    print(f"Degree 匹配: {bsp_original.degree == bsp_loaded.degree}")
+    print(f"控制点匹配: {np.allclose(bsp_original.control_points, bsp_loaded.control_points)}")
+    print(f"映射结果匹配: {np.allclose(output_original, output_loaded)}")
+    print(f"内存占用: {buffer_size / 1024:.2f} KB")
+    
+    # 验证 basis 类型
+    for i, (b_orig, b_load) in enumerate(zip(bsp_original._basis, bsp_loaded._basis)):
+        print(f"Basis {i} - 类型匹配: {type(b_orig).__name__} == {type(b_load).__name__}")
+        print(f"Basis {i} - Knots 匹配: {np.allclose(b_orig.knots, b_load.knots)}")
 
 if __name__ == "__main__":
     test_save_load()

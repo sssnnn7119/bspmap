@@ -5,7 +5,7 @@ if __name__ == "__main__":
     import bspmap
     import numpy as np
 
-    numV = 4
+    numV = 6
     numU = 4
 
     basis1 = bspmap.BasisClamped(num_cps=numV, degree=3)
@@ -22,13 +22,14 @@ if __name__ == "__main__":
     cps = np.stack(cps, axis=-1).reshape((-1, 3))
     bsp = bspmap.BSP(
         basis=[basis1, basis2],
+        degree=3,
         size=[numV, numU],
         control_points=cps
     )
 
     x = np.meshgrid(
-        np.linspace(0.0, 1.0, 5),
-        np.linspace(0.0, 1.0, 5),
+        np.linspace(0.0, 1.0, 10),
+        np.linspace(0.0, 1.0, 10),
         indexing='ij'
     )
     x = np.stack(x, axis=-1).reshape((-1, 2))
