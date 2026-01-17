@@ -1,9 +1,11 @@
 import numpy as np
 from .basis import Basis
+from . import capi
 
 class BSP:
     def __init__(self, 
                  basis: list[Basis] | tuple[Basis, ...],
+                 degree: int,
                  size: list[int] | tuple[int, ...],
                  control_points: np.ndarray,
                  ):
@@ -36,12 +38,26 @@ class BSP:
         The control points tensor.
         """
 
+        self._degree: int = degree
+
         assert len(basis) == len(self._size), \
             "Length of basis should be equal to input dimension."
         assert control_points.shape[0] == np.prod(self._size), \
             "Control points tensor shape is not compatible with the size."
         assert all(self._basis[d].num_cps == self._size[d] for d in range(len(self._size))), \
             "Number of control points in basis does not match size."
+        assert all(self._basis[d].degree == self._degree for d in range(len(self._size))), \
+            "Degree of basis functions should be equal to the degree."
+
+    @property
+    def degree(self) -> int:
+        """
+        Get the degree of the B-spline.
+
+        Returns:
+            int: Degree of the B-spline.
+        """
+        return self._degree
 
     @property
     def input_dimension(self) -> int:
@@ -157,6 +173,7 @@ class BSP:
         weights, indices = self._get_weights(weight_dim, index_dim)
         
         return weights, indices
+    
     def _map(self, weights: np.ndarray, indices: np.ndarray) -> np.ndarray:
         """
         Map the input points to output points using the computed weights and indices.
@@ -193,4 +210,77 @@ class BSP:
         weights, indices = self.get_weights(x, derivative)
         return self._map(weights, indices)
         
+    def save(self, filepath: str) -> None:
+        """
+        Save the BSP mapping to a file.
 
+        Args:
+            filepath (str): Path to the file.
+        """
+        # 收集每个维度的 knots 和 basis 类型
+        knots_arrays = {}
+        basis_types = []
+        
+        for i, basis in enumerate(self._basis):
+            knots_arrays[f'knots_{i}'] = basis.knots
+            basis_types.append(basis.__class__.__name__)
+        
+        # 保存到压缩的 npz 文件
+        np.savez_compressed(
+            filepath,
+            control_points=self._control_points,
+            degree=np.array([self._degree]),
+            size=np.array(self._size),
+            basis_types=np.array(basis_types),
+            **knots_arrays
+        )
+    
+    @staticmethod
+    def load(filepath: str) -> 'BSP':
+        """
+        Load the BSP mapping from a file.
+
+        Args:
+            filepath (str): Path to the file.
+        
+        Returns:
+            BSP: The loaded BSP mapping.
+        """
+        from .basis import BasisFactory
+        
+        # 加载数据
+        data = np.load(filepath, allow_pickle=False)
+        
+        control_points = data['control_points']
+        degree = int(data['degree'][0])
+        size = tuple(data['size'])
+        basis_types = data['basis_types']
+        
+        # 重建 basis 对象
+        basis_list = []
+        
+        for i, basis_type in enumerate(basis_types):
+            knots = data[f'knots_{i}']
+            num_cps = size[i]
+            
+            # 使用工厂创建对应类型的 basis
+            basis_obj = BasisFactory.create(str(basis_type), num_cps=num_cps, degree=degree)
+            
+            # 如果 knots 不同，说明可能被自定义了，需要重新赋值
+            # （通常标准构造函数会自动生成 knots，这里确保一致性）
+            if not np.allclose(basis_obj.knots, knots):
+                basis_obj.knots = knots
+                # 重新计算 basis
+                basis_obj.basis = capi.deboor_cox(basis_obj.knots, num_cps, degree)
+                basis_obj.basis_d1 = capi.basis_derivative(basis_obj.basis)
+                basis_obj.basis_d2 = capi.basis_derivative(basis_obj.basis_d1)
+            
+            basis_list.append(basis_obj)
+        
+        return BSP(
+            basis=basis_list,
+            degree=degree,
+            size=size,
+            control_points=control_points
+        )
+        

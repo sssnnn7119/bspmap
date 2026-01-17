@@ -1,7 +1,56 @@
 import numpy as np
 from . import capi
 
-class Basis:
+
+class BasisFactory:
+    """工厂类，用于根据类型名称创建 Basis 对象
+    
+    所有 Basis 子类会通过元类自动注册到此工厂。
+    """
+    
+    _registry = {}
+    
+    @classmethod
+    def create(cls, basis_type: str, num_cps: int, degree: int):
+        """Create a Basis object based on the type name
+        
+        Args:
+            basis_type: the name of the Basis type
+            num_cps: number of control points
+            degree: degree of the B-spline
+            
+        Returns:
+            the created Basis object
+        """
+        from . import basis as basis_module
+        BasisClass = cls._registry.get(basis_type)
+        if BasisClass is None:
+            # fallback to the base Basis class
+            BasisClass = getattr(basis_module, 'Basis')
+        return BasisClass(num_cps=num_cps, degree=degree)
+    
+    @classmethod
+    def register(cls, name: str, basis_class: type):
+        """
+        register a Basis subclass in the factory.
+        
+        Args:
+            name: the name of the Basis type
+            basis_class: Basis subclass
+        """
+        cls._registry[name] = basis_class
+
+
+class BasisMeta(type):
+    """metaclass of Basis to auto-register subclasses in BasisFactory"""
+    def __new__(mcs, name, bases, attrs):
+        cls = super().__new__(mcs, name, bases, attrs)
+        # register the class in the factory
+        BasisFactory.register(name, cls)
+        return cls
+
+
+class Basis(metaclass=BasisMeta):
     """
     Class representing a B-spline basis function.
     The knot vector ranges from 0.0 to 1.0.
