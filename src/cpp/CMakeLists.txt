@@ -59,3 +59,21 @@ endif()
 
 # Link libraries (add any dependencies here)
 # target_link_libraries(bspmap PUBLIC/PRIVATE dependency_name)
+# ==================== Executable ====================
+# Create the bspmap executable for testing/demo
+add_executable(bspmap_demo
+    tests/main.cpp
+)
+
+# Link the executable with the library
+target_link_libraries(bspmap_demo PRIVATE bspmap::bspmap)
+
+# Set output name
+set_target_properties(bspmap_demo PROPERTIES
+    OUTPUT_NAME "bspmap_demo"
+)
+
+# Install the executable
+install(TARGETS bspmap_demo
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
