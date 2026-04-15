@@ -27,6 +27,7 @@ venv/
 .venv/
 env/
 ENV/
+.pypirc
 
 # Testing
 .pytest_cache/

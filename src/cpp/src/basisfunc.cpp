@@ -33,7 +33,7 @@ Tensor3D deboor_cox(std::span<const double> knot_vector, int num_nodes, int degr
     // Cox-de Boor recursion from degree 1 to degree p
     for (int degree_now = 1; degree_now <= degree; ++degree_now){
 
-        std::cout << "Computing degree " << degree_now << " basis functions..." << std::endl;
+        // std::cout << "Computing degree " << degree_now << " basis functions..." << std::endl;
 
         // swap result and previews for next degree
         std::swap(result, previews);

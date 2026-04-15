@@ -31,7 +31,7 @@ def copy_dll(compile_mode: str = 'Release'):
             if dll_path.exists():
                 target_path = TARGET_DIR / dll_name
                 print(f"复制 \t{dll_path} \n-> \t{target_path}")
-                shutil.copy2(dll_path, target_path)
+                shutil.copy2(dll_path, target_path)    
                 found = True
     
     if not found:
