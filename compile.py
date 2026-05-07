@@ -115,42 +115,14 @@ def compile_native(compile_mode: str):
             raise RuntimeError("原生库编译失败！")
 
 
-def compile_mingw(compile_mode: str):
-    """使用 mingw-w64 交叉编译 Windows .dll（仅在 Linux 上执行）"""
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    if sys.platform == "win32":
-        print("跳过 mingw 交叉编译（已在 Windows 上）")
-        return
-
-    ROOT = Path(__file__).parent
-    BUILD_DIR = ROOT / "build-mingw"
-    BUILD_DIR.mkdir(parents=True, exist_ok=True)
-
-    cmake_mode = compile_mode.capitalize()
-    toolchain = ROOT / "cmake" / "toolchain-mingw-w64.cmake"
-
-    subprocess.run(
-        ["cmake", "..",
-         f"-DCMAKE_BUILD_TYPE={cmake_mode}",
-         f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
-         "-DBUILD_TESTS=OFF"],
-        cwd=BUILD_DIR, check=True
-    )
-
-    result = subprocess.run(["cmake", "--build", ".", "--target", "bspmap"], cwd=BUILD_DIR)
-    if result.returncode != 0:
-        raise RuntimeError("mingw-w64 交叉编译失败！")
-    print("mingw-w64 交叉编译成功！")
-
-
 if __name__ == "__main__":
 
     import sys
 
     compile_mode = 'release'  # 'Release' or 'Debug'
+
+    import os
+    os.remove("build/CMakeCache.txt") if os.path.exists("build/CMakeCache.txt") else None
 
     # 编译原生库
     print("=" * 50)
@@ -161,18 +133,6 @@ if __name__ == "__main__":
     except RuntimeError as e:
         print(f"错误：{e}")
         exit(1)
-
-    # mingw-w64 交叉编译 Windows .dll（仅在 Linux 上执行）
-    if sys.platform != "win32":
-        print()
-        print("=" * 50)
-        print("交叉编译 Windows .dll（mingw-w64）...")
-        print("=" * 50)
-        try:
-            compile_mingw(compile_mode)
-        except RuntimeError as e:
-            print(f"警告：{e}")
-            print("继续复制已编译的库文件...")
 
     print()
     print("=" * 50)

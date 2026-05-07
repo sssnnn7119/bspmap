@@ -1,6 +1,6 @@
 [project]
 name = "bspmap"
-version = "1.0.1"
+version = "1.0.3"
 description = "B-spline library with C++ backend"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -25,6 +25,8 @@ bspmap = [
     "*.so",            # Linux
     "*.dylib",         # macOS
     "bin/*.dll",
+    "bin/*.so",
+    "bin/*.dylib",
     "lib/*.so",
     "lib/*.dylib",
 ]

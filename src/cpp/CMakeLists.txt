@@ -46,7 +46,7 @@ target_compile_definitions(bspmap
 
 # Compiler warnings
 if(MSVC)
-    target_compile_options(bspmap PRIVATE /W4)
+    target_compile_options(bspmap PRIVATE /utf-8 /W4)
 else()
     target_compile_options(bspmap PRIVATE -Wall -Wextra -Wpedantic)
 endif()

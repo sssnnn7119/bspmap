@@ -18,7 +18,9 @@ else()
 endif()
 
 # Optimization flags for Release build
-if(MSVC)
+if(MSVC)    
+    # MSVC: treat all source files as UTF-8 to handle Chinese comments
+    add_compile_options(/utf-8)
     # MSVC: /O2 (默认) 或 /Ox (最大速度优化)
     add_compile_options($<$<CONFIG:Release>:/O2>)
     # 可选：启用内联函数扩展
