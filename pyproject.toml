@@ -3,7 +3,7 @@ name = "bspmap"
 version = "1.0.3"
 description = "B-spline library with C++ backend"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 authors = [
     { name = "Song Zenan", email = "243919588@qq.com" }
 ]

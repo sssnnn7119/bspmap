@@ -50,8 +50,10 @@ interval_index = bspmap.find_interval(knots, 3, x)
 
 # 计算权重
 with TimeRecorder("Compute Weights"):
-    weights, indices = bspmap.compute_weight(basis=basis, knot_vector=knots, x=x)
-    print(weights)
 
-    print_idx = np.random.randint(0, len(x), size=10)
-    print(f"indices[print_idx]: {indices}")
+    for _ in range(5):
+        weights, indices = bspmap.compute_weight(basis=basis, knot_vector=knots, x=x)
+        print(weights)
+
+        print_idx = np.random.randint(0, len(x), size=10)
+        print(f"indices[print_idx]: {indices}")
