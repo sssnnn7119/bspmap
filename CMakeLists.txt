@@ -58,6 +58,16 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # Add subdirectories
 add_subdirectory(src/cpp)
 
+if(SKBUILD AND BSPMAP_EDITABLE)
+    # Editable imports resolve capi.py in the source tree on every platform.
+    set(package_bin "${CMAKE_CURRENT_SOURCE_DIR}/src/python/bspmap/bin")
+    add_custom_target(bspmap_editable ALL
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${package_bin}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:bspmap>" "${package_bin}/"
+        DEPENDS bspmap VERBATIM)
+    return()
+endif()
+
 if(SKBUILD)
     install(TARGETS bspmap
         LIBRARY DESTINATION bspmap/bin

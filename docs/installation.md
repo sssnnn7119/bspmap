@@ -28,4 +28,4 @@ cd bspmap
 python -m pip install .
 ```
 
-开发时可以使用 `python -m pip install -e .`。更新 C++ 代码后重新执行安装命令并重启 Python 进程。测试和独立 C++ 构建见[开发指南](development.md)。
+普通安装将动态库放在当前环境的 `site-packages/bspmap/bin/`。开发时运行 `python -m pip install -e .`，构建会将动态库自动复制到源码目录 `src/python/bspmap/bin/`，Python 直接使用该目录中的库。更新 C++ 代码后重新执行安装命令并重启 Python 进程。测试和独立 C++ 构建见[开发指南](development.md)。

@@ -77,6 +77,10 @@ jobs:
           cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
           cmake --build build/native --config Release --parallel 2
           ctest --test-dir build/native -C Release --no-tests=error --output-on-failure
+      - name: Check editable installation from the source tree
+        run: |
+          python -m pip install -e .
+          python -I -c "from pathlib import Path; import bspmap; assert bspmap.capi._dll_path.resolve().parent == Path('src/python/bspmap/bin').resolve()"
       - name: Build from sdist, repair and test the installed wheel
         env:
           CIBW_ARCHS: ${{ matrix.arch }}

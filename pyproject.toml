@@ -22,6 +22,10 @@ wheel.packages = ["src/python/bspmap"]
 wheel.py-api = "py3"
 sdist.exclude = ["*.dll", "*.dylib", "*.so*", "*.pyc", "**/__pycache__/**", ".github/**"]
 
+[[tool.scikit-build.overrides]]
+if.state = "editable"
+cmake.define.BSPMAP_EDITABLE = "ON"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-config --strict-markers"
