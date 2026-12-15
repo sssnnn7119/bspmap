@@ -1,6 +1,10 @@
+[build-system]
+requires = ["scikit-build-core>=0.11"]
+build-backend = "scikit_build_core.build"
+
 [project]
 name = "bspmap"
-version = "1.0.3"
+version = "1.0.4"
 description = "B-spline library with C++ backend"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -11,22 +15,31 @@ dependencies = [
     "numpy>=2.0.0",
 ]
 
-[tool.setuptools]
-# 指定 Python 包的位置
-package-dir = {"" = "src/python"}
+[tool.scikit-build]
+minimum-version = "0.11"
+wheel.packages = ["src/python/bspmap"]
+# ctypes uses the C ABI and does not link to a specific Python interpreter.
+wheel.py-api = "py3"
+sdist.exclude = ["*.dll", "*.dylib", "*.so*", "*.pyc", "**/__pycache__/**", ".github/**"]
 
-[tool.setuptools.packages.find]
-where = ["src/python"]
+[[tool.scikit-build.overrides]]
+if.state = "editable"
+cmake.define.BSPMAP_EDITABLE = "ON"
 
-[tool.setuptools.package-data]
-# 将 DLL 文件打包进去
-bspmap = [
-    "*.dll",           # Windows
-    "*.so",            # Linux
-    "*.dylib",         # macOS
-    "bin/*.dll",
-    "bin/*.so",
-    "bin/*.dylib",
-    "lib/*.so",
-    "lib/*.dylib",
-]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-config --strict-markers"
+
+[tool.cibuildwheel]
+build = "cp312-*"
+skip = "*-musllinux* *-win32 *-manylinux_i686"
+test-requires = ["pytest>=8"]
+test-command = 'python -I -m pytest -q "{project}/tests"'
+test-environment = { OMP_NUM_THREADS = "2" }
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }

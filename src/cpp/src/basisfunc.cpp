@@ -20,10 +20,10 @@ Tensor3D deboor_cox(std::span<const double> knot_vector, int num_nodes, int degr
 
     // basis function result placeholder
     // size: [knot_interval(initial for extra degree), control_points_interval, degree]
-    Tensor3D result({interval_size, num_control_points_interval, degree + 1});
+    Tensor3D result(interval_size, num_control_points_interval, degree + 1);
 
     // temporary storage for the previous degree basis functions
-    Tensor3D previews({interval_size, num_control_points_interval, degree + 1});
+    Tensor3D previews(interval_size, num_control_points_interval, degree + 1);
 
     // initialize degree 0 basis functions
     for (int i = 0; i < interval_size; ++i) {
@@ -88,8 +88,11 @@ Tensor3D basis_derivative(const Tensor3D& basis){
         basis.get_shape()[2]
     );
 
+    const int intervals = basis.get_shape()[0];
+#ifdef _OPENMP
 #pragma omp parallel for
-    for(auto interval_now=0; interval_now<basis.get_shape()[0]; ++interval_now){
+#endif
+    for (int interval_now = 0; interval_now < intervals; ++interval_now) {
         for(auto degree_now = 0;degree_now<basis.get_shape()[2]-1; ++degree_now){
             for(auto cp_now=0; cp_now<basis.get_shape()[1]; ++cp_now){
 

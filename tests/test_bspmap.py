@@ -1,64 +1,41 @@
+"""Tensor-product mapping and independent checks of its derivatives."""
+
+import numpy as np
+import pytest
+
+from bspmap import BSP, BasisClamped
 
 
-
-if __name__ == "__main__":
-    import bspmap
-    import numpy as np
-
-    numV = 6
-    numU = 4
-
-    basis1 = bspmap.BasisClamped(num_cps=numV, degree=3)
-    basis2 = bspmap.BasisClamped(num_cps=numU, degree=3)
-
-    cps = np.meshgrid(
-        np.linspace(0.0, 1.0, numV),
-        np.linspace(0.0, 1.0, numU),
-        indexing='ij'
-    )
-    cpz = np.sin(np.pi * cps[0]) * np.cos(np.pi * cps[1])
-    cps = (cps[0].flatten(), cps[1].flatten(), cpz.flatten())
-
-    cps = np.stack(cps, axis=-1).reshape((-1, 3))
-    bsp = bspmap.BSP(
-        basis=[basis1, basis2],
-        degree=3,
-        size=[numV, numU],
-        control_points=cps
+@pytest.fixture
+def surface():
+    u, v = np.meshgrid(np.linspace(0, 1, 6), np.linspace(0, 1, 4), indexing="ij")
+    points = np.stack([u, v, np.sin(np.pi * u) * np.cos(np.pi * v)], axis=-1)
+    return BSP(
+        [BasisClamped(6, 3), BasisClamped(4, 3)], 3, [6, 4], points.reshape(-1, 3)
     )
 
-    x = np.meshgrid(
-        np.linspace(0.0, 1.0, 10),
-        np.linspace(0.0, 1.0, 10),
-        indexing='ij'
+
+def test_surface_control_point_order(surface):
+    x = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0], [0.4, 0.25]])
+    weights, indices = surface.get_weights(x)
+    assert weights.shape == indices.shape == (5, 16)
+    np.testing.assert_allclose(weights.sum(axis=1), 1.0, atol=1e-13)
+    mapped = surface.map(x)
+    np.testing.assert_allclose(
+        mapped[:4], surface.control_points[[0, 3, 20, 23]], atol=1e-13
     )
-    x = np.stack(x, axis=-1).reshape((-1, 2))
-
-    weights, indices = bsp.get_weights(x)
-    print("Weights:", weights.shape)
-    print("Indices:", indices.shape)
-
-    z_new = bsp._map(weights, indices)
-
-    # Test derivative
-    derivative = [1, 0]
-    weights_d, indices_d = bsp.get_weights(x, derivative)
-    print("Weights (derivative):", weights_d.shape)
-
-    z_new_dv = bsp._map(weights_d, indices_d)
-    print("Output (derivative):", z_new_dv.shape)
-    print("Output (derivative):", z_new_dv)
-
-    # Test mapping directly
-    x_v = x.copy()
-    x_v[:, 0] += 0.01
-    x_v[x_v[:, 0] > 1.0, 0] = 1.0
-    z_diff_ = bsp.map(x_v)
-    print("Mapped Output:", z_diff_.shape)
-
-    diff = (z_diff_ - z_new) / 0.01
-    delta = z_new_dv - diff
-    print("Difference between numerical and analytical derivative:", np.abs(delta).max())
+    expected = np.einsum("ij,ijk->ik", weights, surface.control_points[indices])
+    np.testing.assert_allclose(mapped, expected, atol=1e-13)
 
 
-
+@pytest.mark.parametrize(
+    "order, axis", [((1, 0), 0), ((0, 1), 1), ((2, 0), 0), ((1, 1), 1)]
+)
+def test_surface_derivative(surface, order, axis):
+    x = np.array([[0.12, 0.23], [0.45, 0.61], [0.84, 0.78]])
+    lower = list(order)
+    lower[axis] -= 1
+    step = 1e-5
+    delta = np.eye(2)[axis] * step
+    fd = (surface.map(x + delta, lower) - surface.map(x - delta, lower)) / (2 * step)
+    np.testing.assert_allclose(surface.map(x, list(order)), fd, rtol=1e-7, atol=1e-8)

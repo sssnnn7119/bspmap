@@ -1,59 +1,44 @@
+"""Exercise the native library through its public ctypes bindings."""
+
+from importlib.metadata import version
+
 import numpy as np
+import pytest
+
 import bspmap
 
-# print current process PID
-import os
 
-class TimeRecorder:
-    def __init__(self, label: str = "Elapsed Time"):
-        self.label = label
-
-    def __enter__(self):
-        import time
-        self.start_time = time.time()
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        import time
-        end_time = time.time()
-        elapsed = end_time - self.start_time
-        print(f"{self.label}: {elapsed:.6f} seconds")
-
-print(f"Current PID: {os.getpid()}")
-# input("Attach debugger and press Enter to continue...")
-
-print(f"loaded dll path: {bspmap.capi._dll_path}")
-
-# 获取版本
-print(bspmap.get_version())
-
-# 调试输出
-bspmap.debug_print("testing")
-
-# 计算 B-spline 基函数
-knots = np.array([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0,], dtype=np.float64)
-with TimeRecorder("Compute B-spline Basis Functions"):
-    basis = bspmap.deboor_cox(knots, 4, 3)
-    print("Basis Functions:")
-    print(basis)
-
-    basis_derivative = bspmap.basis_derivative(basis)
-    print("Basis Derivative:")
-    print(basis_derivative)
-    print(basis.shape)
+def test_native_version_matches_distribution():
+    assert bspmap.get_version() == bspmap.__version__ == version("bspmap")
 
 
-# 查找区间
-x = np.arange(0.0, 4.0, 0.000001)
-interval_index = bspmap.find_interval(knots, 3, x)
-# print(f"Interval index for x={x}: {interval_index}")
+def test_interval_offsets():
+    knots = np.array([0.0, 0.0, 0.0, 0.25, 0.75, 1.0, 1.0, 1.0])
+    x = np.array([0.0, 0.1, 0.35, 0.6, 0.9, 1.0])
+    offsets = bspmap.find_interval(knots, 2, x)
+    np.testing.assert_array_equal(offsets, [0, 0, 1, 1, 2, 2])
+    basis = bspmap.deboor_cox(knots, 5, 2)
+    assert basis.shape == (3, 3, 3)
+    _, indices = bspmap.compute_weight(basis, knots, x)
+    np.testing.assert_array_equal(indices, offsets)
 
-# 计算权重
-with TimeRecorder("Compute Weights"):
 
-    for _ in range(5):
-        weights, indices = bspmap.compute_weight(basis=basis, knot_vector=knots, x=x)
-        print(weights)
+def test_quadratic_bernstein_polynomials():
+    knots = np.repeat([0.0, 1.0], 3)
+    basis = bspmap.deboor_cox(knots, 3, 2)
+    x = np.linspace(0.0, 1.0, 9)
+    expected = [
+        ((1 - x) ** 2, 2 * x * (1 - x), x**2),
+        (2 * x - 2, 2 - 4 * x, 2 * x),
+        (x * 0 + 2, x * 0 - 4, x * 0 + 2),
+    ]
+    for columns in expected:
+        weights, offsets = bspmap.compute_weight(basis, knots, x)
+        np.testing.assert_allclose(weights, np.column_stack(columns), atol=1e-14)
+        np.testing.assert_array_equal(offsets, 0)
+        basis = bspmap.basis_derivative(basis)
 
-        print_idx = np.random.randint(0, len(x), size=10)
-        print(f"indices[print_idx]: {indices}")
+
+def test_invalid_basis_shape():
+    with pytest.raises(ValueError, match="3D"):
+        bspmap.compute_weight(np.zeros((2, 2)), np.array([0.0, 1.0]), np.array([0.5]))

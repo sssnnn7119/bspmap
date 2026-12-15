@@ -1,105 +1,31 @@
-# 安装指南
+# 安装 bspmap
 
-`bspmap` 依赖于底层的 C++ 动态库来执行高性能计算。因此，安装过程分为两部分：编译 C++ 库和安装 Python 包。
+## 安装平台 wheel
 
-## 先决条件
-
-* **CMake**: 版本 3.15 或更高
-* **C++ 编译器**:
-  * Windows: MSVC (Visual Studio) 或 Clang
-  * Linux: GCC 或 Clang
-  * macOS: Clang (Xcode Command Line Tools)
-* **Python**: 版本 3.8 或更高
-* **Python 依赖**: `setuptools`, `numpy`, `build`
-
-## 步骤 1: 获取源码
+从 1.0.4 开始，发布的 wheel 包含与目标系统和 CPU 匹配的动态库。请使用 Python 3.10 或更新版本，并确保当前架构有兼容的 NumPy 2.x 及以上版本。Windows ARM64 推荐使用原生 ARM64 Python 3.12。
 
 ```bash
-git clone https://github.com/your-repo/bspmap.git
+python -m pip install --upgrade pip
+python -m pip install --only-binary=:all: "bspmap>=1.0.4"
+python -c "import bspmap; print(bspmap.__version__, bspmap.capi._dll_path)"
+```
+
+| 系统 | 支持的 Python 进程架构 |
+| --- | --- |
+| Windows | x64、ARM64 |
+| Linux，glibc | x86_64、aarch64 |
+| macOS | arm64 |
+
+pip 按 Python 进程架构选择 wheel。Linux 发布包在 manylinux_2_28 环境中构建。Windows 的 MSVC wheel 静态链接 C++ 运行库，不要求用户安装 OpenMP。Linux 默认启用 OpenMP，macOS 在编译工具链支持时启用。
+
+## 从源码安装
+
+本地编译需要支持 C++20 的编译器，例如 MSVC 2022、GCC 或 Apple Clang。安装前端会使用 scikit-build-core 和 CMake 构建动态库并放入包内的 `bspmap/bin`。
+
+```bash
+git clone https://github.com/sssnnn7119/bspmap.git
 cd bspmap
+python -m pip install .
 ```
 
-## 步骤 2: 编译 C++ 动态库
-
-我们使用 CMake 来构建动态库。
-
-### Windows
-
-```powershell
-# 创建构建目录
-mkdir build
-cd build
-
-# 生成构建文件 (这里以 Visual Studio 为例，或者使用 Ninja)
-cmake ..
-
-# 编译 (Release 模式)
-cmake --build . --config Release
-```
-
-编译完成后，你会在 `build/bin/Release/` 下找到 `bspmap.dll`。
-
-### Linux / macOS
-
-```bash
-mkdir build
-cd build
-
-# 生成构建文件
-cmake .. -DCMAKE_BUILD_TYPE=Release
-
-# 编译
-make -j4
-```
-
-编译完成后，你会在 `build/bin/` 或 `build/lib/` 下找到 `libbspmap.so` (Linux) 或 `libbspmap.dylib` (macOS)。
-
-## 步骤 3: 放置动态库
-
-Python 包需要能够找到这个动态库。目前的加载逻辑会在 `src/python/bspmap/bin/` 目录下查找。
-
-请手动将编译好的库文件复制到该目录：
-
-**Windows:**
-
-```powershell
-# 假设你在项目根目录
-mkdir -p src/python/bspmap/bin
-cp build/bin/Release/bspmap.dll src/python/bspmap/bin/
-```
-
-**Linux/macOS:**
-
-```bash
-mkdir -p src/python/bspmap/bin
-cp build/bin/libbspmap.so src/python/bspmap/bin/
-# 或
-cp build/bin/libbspmap.dylib src/python/bspmap/bin/
-```
-
-## 步骤 4: 安装 Python 包
-
-一旦动态库就位，就可以像安装普通 Python 包一样安装它。
-
-**开发模式安装 (推荐用于开发):**
-
-```bash
-pip install -e .
-```
-
-**构建 Wheel 包:**
-
-```bash
-pip install build
-python -m build
-# 安装生成的 wheel
-pip install dist/bspmap-*.whl
-```
-
-## 常见问题
-
-**Q: 运行时报错 `FileNotFoundError: Could not find bspmap.dll ...`**
-A: 请确保你已经将编译好的动态库文件复制到了 `bspmap/bin/` 文件夹下，并且文件名正确（Windows下是 `bspmap.dll`）。
-
-**Q: 如何在不包含 C++ 源码的情况下分发?**
-A: 可以在 CI/CD 流程中针对不同平台编译 wheel 包。生成的 wheel 包会包含已编译的动态库（需要正确配置 `setup.py` 或 `package_data` 使得 `.dll/.so` 被打包进 wheel）。
+普通安装将动态库放在当前环境的 `site-packages/bspmap/bin/`。开发时运行 `python -m pip install -e .`，构建会将动态库自动复制到源码目录 `src/python/bspmap/bin/`，Python 直接使用该目录中的库。更新 C++ 代码后重新执行安装命令并重启 Python 进程。测试和独立 C++ 构建见[开发指南](development.md)。

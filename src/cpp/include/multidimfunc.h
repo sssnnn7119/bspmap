@@ -1,7 +1,6 @@
 
 #include <span>
 #include <vector>
-#include <omp.h>
 #include "tensor.h"
 
 namespace bspmap {
