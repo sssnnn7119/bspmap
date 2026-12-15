@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.15)
-project(bspmap VERSION 0.1.0 LANGUAGES CXX)
+# Keep native and Python releases on the same version, including standalone builds.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/pyproject.toml")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/pyproject.toml" version_line REGEX "^version = " LIMIT_COUNT 1)
+string(REGEX MATCH "[0-9]+[.][0-9]+[.][0-9]+" bspmap_version "${version_line}")
+project(bspmap VERSION ${bspmap_version} LANGUAGES CXX)
+include(GNUInstallDirs)
 
 # Set C++ standard
 set(CMAKE_CXX_STANDARD 20)
@@ -10,15 +15,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Find OpenMP
-find_package(OpenMP)
-if(OpenMP_CXX_FOUND)
-    message(STATUS "OpenMP found: ${OpenMP_CXX_VERSION}")
+if(SKBUILD AND MSVC)
+    # A ctypes wheel should not require a separate Visual C++ OpenMP runtime.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 else()
-    message(WARNING "OpenMP not found. Parallel features will be disabled.")
+    find_package(OpenMP)
 endif()
 
 # Optimization flags for Release build
-if(MSVC)    
+if(MSVC)
     # MSVC: treat all source files as UTF-8 to handle Chinese comments
     add_compile_options(/utf-8)
     # MSVC: /O2 (默认) 或 /Ox (最大速度优化)
@@ -36,7 +41,10 @@ endif()
 
 # Build options
 option(BUILD_SHARED_LIBS "Build shared libraries" ON)
-option(BUILD_TESTS "Build tests" OFF)
+option(BUILD_TESTS "Build native tests" OFF)
+if(BUILD_TESTS)
+    enable_testing()
+endif()
 
 # Set output directories
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -50,8 +58,14 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # Add subdirectories
 add_subdirectory(src/cpp)
 
+if(SKBUILD)
+    install(TARGETS bspmap
+        LIBRARY DESTINATION bspmap/bin
+        RUNTIME DESTINATION bspmap/bin)
+    return()
+endif()
+
 # Installation rules
-include(GNUInstallDirs)
 install(TARGETS bspmap
     EXPORT bspmapTargets
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

@@ -1,0 +1,157 @@
+name: Build, test and publish
+
+on:
+  push:
+    branches: [master, main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  source:
+    name: Source distribution
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check the release tag
+        if: github.ref_type == 'tag'
+        shell: python
+        run: |
+          import os
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          if os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit(f"Expected tag v{version}")
+      - name: Build and check sdist
+        run: |
+          python -m pip install build twine
+          python -m build --sdist
+          python -m twine check --strict dist/*.tar.gz
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist-source
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  wheels:
+    name: ${{ matrix.target }}
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, os: ubuntu-24.04, arch: x86_64}
+          - {target: linux-arm64, os: ubuntu-24.04-arm, arch: aarch64}
+          - {target: windows-x64, os: windows-2022, arch: AMD64}
+          - {target: windows-arm64, os: windows-11-arm, arch: ARM64}
+          - {target: macos-arm64, os: macos-15, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist-source
+          path: source-dist
+      - name: Build and test the native library
+        run: |
+          cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
+          cmake --build build/native --config Release --parallel 2
+          ctest --test-dir build/native -C Release --no-tests=error --output-on-failure
+      - name: Build from sdist, repair and test the installed wheel
+        env:
+          CIBW_ARCHS: ${{ matrix.arch }}
+        run: |
+          python -m pip install cibuildwheel==4.3.5
+          python -m cibuildwheel source-dist/*.tar.gz --output-dir wheelhouse
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist-${{ matrix.target }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  verify:
+    name: Verify five wheels and source distribution
+    needs: wheels
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - run: |
+          python -m pip install twine
+          python -m twine check --strict dist/*
+      - name: Require all five platform tags for the same version
+        shell: python
+        run: |
+          import re
+          from pathlib import Path
+          from packaging.utils import parse_sdist_filename, parse_wheel_filename
+
+          source, = Path("dist").glob("*.tar.gz")
+          project, version = parse_sdist_filename(source.name)
+          expected = {
+              "linux-x64": r"manylinux(?:_2_\d+|2014)_x86_64",
+              "linux-arm64": r"manylinux(?:_2_\d+|2014)_aarch64",
+              "windows-x64": r"win_amd64",
+              "windows-arm64": r"win_arm64",
+              "macos-arm64": r"macosx_\d+_\d+_arm64",
+          }
+          for path in Path("dist").glob("*.whl"):
+              name, release, _, tags = parse_wheel_filename(path.name)
+              if (name, release) != (project, version):
+                  raise SystemExit(f"Version mismatch: {path.name}")
+              for target, pattern in expected.items():
+                  if all(re.fullmatch("py3-none-" + pattern, str(tag)) for tag in tags):
+                      break
+              else:
+                  raise SystemExit(f"Unexpected or duplicate wheel: {path.name}")
+              del expected[target]
+          if expected:
+              raise SystemExit(f"Missing wheels: {sorted(expected)}")
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-distributions
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/bspmap/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

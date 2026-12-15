@@ -5,12 +5,11 @@
 #include "mappingfunc.h"
 #include <span>
 #include <vector>
-#include <omp.h>
 
 namespace bspmap {
 
 const char* get_version() {
-    return "0.1.0";
+    return BSPMAP_VERSION;
 }
 
 // TODO: 这里添加主要的 C++ API 实现
@@ -82,7 +81,9 @@ extern "C" {
         int size_x,
         int* interval_index  // output
     ) {
+#ifdef _OPENMP
 #pragma omp parallel for
+#endif
         for (int i = 0; i < size_x; ++i) {
             int index = bspmap::find_interval(
                 std::span<const double>(knot_vector, static_cast<size_t>(knot_vector_size)),
@@ -115,7 +116,9 @@ extern "C" {
 
         // call C++ function
 
+#ifdef _OPENMP
 #pragma omp parallel for
+#endif
         for (int i = 0; i < size_x; ++i) {
                
             double* weight_ptr = weights + i * dim2;

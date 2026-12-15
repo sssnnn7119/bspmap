@@ -7,7 +7,7 @@ bspmap 是一个利用 C++ 后端加速的 B-Spline 计算库，通过 Python �
 * **高性能**: 核心计算逻辑（如 Cox-de Boor 递归、基函数求导）由 C++ 实现，显著快于纯 Python 实现。
 * **多维支持**: 支持任意维度的输入和输出空间映射。
 * **灵活的 Python 接口**: 基于 `ctypes` 封装，提供直观的面向对象 API (`BSP`, `Basis`)。
-* **跨平台**: 支持 Windows, Linux 和 macOS (需编译对应的动态库)。
+* **跨平台**: 提供 Windows x64、Windows ARM64、Linux x64、Linux ARM64 和 macOS ARM64 五种 wheel。
 * **张量积结构**: 自动处理多维基函数的张量积组合。
 
 ## 项目结构 (Structure)
@@ -33,25 +33,13 @@ bspmap/
 
 ### 1. 安装 (Installation)
 
-由于本项目包含 C++ 扩展，建议通过源码编译安装。
-
-详细步骤请参考 [安装指南](docs/installation.md)。
-
-简述：
+使用 Python 3.10 或更高版本。自 1.0.4 起，平台 wheel 内含对应的 C++ 动态库。
 
 ```bash
-# 1. 编译 C++ 后端
-mkdir build
-cd build
-cmake ..
-cmake --build . --config Release
-
-# 2. 将编译好的 bspmap.dll (或 libbspmap.so) 放入 src/python/bspmap/bin/
-
-# 3. 安装 Python 包
-cd ..
-pip install -e .
+python -m pip install --only-binary=:all: "bspmap>=1.0.4"
 ```
+
+在仓库目录运行 `python -m pip install .` 可直接从源码编译安装。详见[安装指南](docs/installation.md)和[测试及发布流程](docs/development.md)。
 
 ### 2. 基本使用 (Usage)
 
@@ -76,6 +64,7 @@ control_points = np.random.rand(25, 1)
 # 3. 初始化 BSP 对象
 bsp = BSP(
     basis=[basis_x, basis_y],
+    degree=2,
     size=size,
     control_points=control_points
 )

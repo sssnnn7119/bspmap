@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <vector>
 #include <span>
 #include <optional>
@@ -18,7 +19,7 @@ class Tensor{
         double& operator[](std::vector<int> indices);
         const double& operator[](int index) const;
         const double& operator[](std::vector<int> indices) const;
-        const size_t size() const;
+        std::size_t size() const;
         const double& get(std::vector<int> indices) const;
         const std::vector<int>& get_shape() const { return shape_; }
         int get_dimensions() const { return dimensions_; }

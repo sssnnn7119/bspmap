@@ -23,7 +23,7 @@ Tensor::Tensor(std::span<const int> shape)
 }
 
 Tensor::Tensor(std::span<const int> shape, std::span<double> data)
-    : shape_(shape.begin(), shape.end()), data_view_(data)
+    : data_view_(data), shape_(shape.begin(), shape.end())
 {
     this->dimensions_ = static_cast<int>(shape.size());
     // 不拥有数据，只使用外部 span
@@ -64,7 +64,7 @@ const double& Tensor::get(std::vector<int> indices) const {
     return data_view_[index];
 }
 
-const size_t Tensor::size() const {
+std::size_t Tensor::size() const {
     return data_view_.size();
 }
 

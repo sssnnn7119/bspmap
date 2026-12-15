@@ -20,13 +20,13 @@ add_library(bspmap SHARED
 # Add alias for consistent naming
 add_library(bspmap::bspmap ALIAS bspmap)
 
-# Set library properties
-set_target_properties(bspmap PROPERTIES
-    VERSION ${PROJECT_VERSION}
-    SOVERSION ${PROJECT_VERSION_MAJOR}
-    OUTPUT_NAME "bspmap"
-    PUBLIC_HEADER ${CMAKE_CURRENT_SOURCE_DIR}/../../include/bspmap.h
-)
+if(NOT SKBUILD)
+    set_target_properties(bspmap PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}
+        PUBLIC_HEADER ${CMAKE_CURRENT_SOURCE_DIR}/../../include/bspmap.h
+    )
+endif()
 
 # Include directories
 target_include_directories(bspmap
@@ -42,6 +42,7 @@ target_include_directories(bspmap
 target_compile_definitions(bspmap
     PRIVATE
         BSPMAP_EXPORTS
+        BSPMAP_VERSION="${PROJECT_VERSION}"
 )
 
 # Compiler warnings
@@ -53,27 +54,19 @@ endif()
 
 # Link OpenMP if found
 if(OpenMP_CXX_FOUND)
-    target_link_libraries(bspmap PUBLIC OpenMP::OpenMP_CXX)
+    target_link_libraries(bspmap PRIVATE OpenMP::OpenMP_CXX)
     message(STATUS "Linking bspmap with OpenMP")
 endif()
 
-# Link libraries (add any dependencies here)
-# target_link_libraries(bspmap PUBLIC/PRIVATE dependency_name)
-# ==================== Executable ====================
-# Create the bspmap executable for testing/demo
-add_executable(bspmap_demo
-    tests/main.cpp
-)
+if(NOT SKBUILD)
+    add_executable(bspmap_demo demo.cpp)
+    target_link_libraries(bspmap_demo PRIVATE bspmap::bspmap)
+    install(TARGETS bspmap_demo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
 
-# Link the executable with the library
-target_link_libraries(bspmap_demo PRIVATE bspmap::bspmap)
-
-# Set output name
-set_target_properties(bspmap_demo PROPERTIES
-    OUTPUT_NAME "bspmap_demo"
-)
-
-# Install the executable
-install(TARGETS bspmap_demo
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
+if(BUILD_TESTS)
+    add_executable(bspmap_tests tests/test_basis.cpp)
+    target_link_libraries(bspmap_tests PRIVATE bspmap::bspmap)
+    add_test(NAME bspmap_native COMMAND bspmap_tests)
+    set_tests_properties(bspmap_native PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+endif()
